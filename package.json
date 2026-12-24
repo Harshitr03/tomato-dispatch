@@ -55,6 +55,9 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
+    "@fastify/static": {
+      "content-disposition": "^2.0.1"
+    },
     "@vercel/queue": {
       "minimatch": "^11.0.22"
     }
