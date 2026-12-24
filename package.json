@@ -1,0 +1,62 @@
+{
+  "name": "tomato-dispatch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "images": "node --env-file=.env web/art/generate.mjs",
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "build": "tsc -p tsconfig.build.json && vite build web",
+    "build:vercel": "npm run build && if [ \"$VERCEL_ENV\" = production ]; then node dist/scripts/migrate.js && node dist/scripts/seed.js; fi",
+    "typecheck": "tsc --noEmit && tsc -p web",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "tsx --env-file=.env src/scripts/migrate.ts",
+    "db:seed": "tsx --env-file=.env src/scripts/seed.ts",
+    "admin:create": "tsx --env-file=.env src/scripts/create-admin.ts",
+    "simulate": "tsx --env-file=.env src/scripts/simulate.ts",
+    "pay": "tsx --env-file=.env src/scripts/mock-payment.ts",
+    "test": "vitest run",
+    "web": "vite web",
+    "demo": "tsx --env-file=.env src/scripts/demo.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^10.1.12",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
+    "@vercel/functions": "^4.0.8",
+    "@vercel/queue": "^0.12.1",
+    "bullmq": "^6.9.0",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/baloo-2": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1",
+    "@googlemaps/js-api-loader": "^2.1.3",
+    "@types/google.maps": "^3.67.1",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@vercel/queue": {
+      "minimatch": "^11.0.22"
+    }
+  }
+}

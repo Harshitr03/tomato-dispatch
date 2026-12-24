@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!migrations
+!src
+!web
+web/dist
+**/.DS_Store
