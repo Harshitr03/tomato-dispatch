@@ -5,6 +5,7 @@ import { signWebhook } from '../common/webhook-signature.js';
 import type { CreateActorsResponseDto } from '../dtos/eval.dto.js';
 import type { OrderResponseDto } from '../dtos/order.dto.js';
 import type { TrackingMessageDto } from '../dtos/tracking.dto.js';
+import { http1Fetch } from './http1-fetch.js';
 
 const { values } = parseArgs({
   options: {
@@ -40,7 +41,7 @@ let locationUpdates = 0;
 async function call<T>(method: string, path: string, options: { token?: string; body?: object } = {}): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json', 'idempotency-key': randomUUID() };
   if (options.token) headers.authorization = `Bearer ${options.token}`;
-  const response = await fetch(values.url + path, { method, headers, body: JSON.stringify(options.body) });
+  const response = await http1Fetch(values.url + path, { method, headers, body: JSON.stringify(options.body) });
   if (!response.ok) throw new Error(`${method} ${path.replace(/[0-9a-f-]{36}/g, ':id')} returned ${response.status}`);
   return (await response.json()) as T;
 }
@@ -52,7 +53,7 @@ async function pay(order: OrderResponseDto): Promise<void> {
     data: { order_id: order.id, amount: order.total },
   });
   const signature = signWebhook(webhookSecret!, Buffer.from(body), Math.floor(Date.now() / 1000));
-  const response = await fetch(`${values.url}/api/payments/webhook`, {
+  const response = await http1Fetch(`${values.url}/api/payments/webhook`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-signature': signature },
     body,
@@ -70,7 +71,7 @@ const finished = () =>
   performance.now() - startedAt > GIVE_UP_AFTER_MS;
 
 async function followOrder(orderId: string, token: string): Promise<void> {
-  const response = await fetch(`${values.url}/api/orders/${orderId}/track`, {
+  const response = await http1Fetch(`${values.url}/api/orders/${orderId}/track`, {
     headers: { authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
   });

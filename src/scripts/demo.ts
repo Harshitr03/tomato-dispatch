@@ -7,6 +7,7 @@ import type { CreateActorsResponseDto } from '../dtos/eval.dto.js';
 import type { OrderResponseDto } from '../dtos/order.dto.js';
 import { TokenService } from '../services/token.service.js';
 import { DEMO_RESTAURANTS } from './demo-restaurants.js';
+import { http1Fetch } from './http1-fetch.js';
 
 const RIDERS_PER_KITCHEN = 2;
 const ACCEPT_AFTER_MS = 4_000;
@@ -29,7 +30,7 @@ async function call<T>(method: string, path: string, token?: string, body?: obje
   let response: Response | undefined;
   while (!response) {
     // The dev server restarts on every save, and giving up then would strand an order halfway.
-    response = await fetch(`${args.url}${path}`, request).catch(() => undefined);
+    response = await http1Fetch(`${args.url}${path}`, request).catch(() => undefined);
     if (!response) await sleep(1_000);
   }
   if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}: ${await response.text()}`);
