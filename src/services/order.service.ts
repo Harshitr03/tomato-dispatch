@@ -3,14 +3,12 @@ import { AppError } from '../common/errors.js';
 import { logger } from '../common/logger.js';
 import { toPaise, toRupees } from '../common/money.js';
 import { type OrderStatus, rolesAllowedToMove } from '../common/order-status.js';
-import type { CreateOrderDto, OrderResponseDto, OrdersResponseDto } from '../dtos/order.dto.js';
+import type { CreateOrderDto, ListOrdersDto, OrderResponseDto, OrdersResponseDto } from '../dtos/order.dto.js';
 import type { DispatchQueue } from '../queues/dispatch.queue.js';
 import type { OrderEvents } from '../realtime/order-events.js';
 import type { Order, OrderRepository } from '../repositories/order.repository.js';
 import type { MenuItem, RestaurantRepository } from '../repositories/restaurant.repository.js';
 import type { AuthUser } from './token.service.js';
-
-const MAX_LISTED = 50;
 
 export class OrderService {
   private readonly orders: OrderRepository;
@@ -78,8 +76,12 @@ export class OrderService {
     return toResponse(await this.findVisibleOrder(user, orderId));
   }
 
-  async listOrders(customerId: string): Promise<OrdersResponseDto> {
-    return { orders: (await this.orders.findByCustomer(customerId, MAX_LISTED)).map(toResponse) };
+  async listOrders(user: AuthUser, { status, limit, cursor }: ListOrdersDto): Promise<OrdersResponseDto> {
+    if (user.role === 'admin') throw new Error('Admins have no orders of their own');
+    // One extra row tells whether there is another page.
+    const found = await this.orders.findPage({ role: user.role, id: user.id }, { statuses: status, cursor, limit: limit + 1 });
+    const page = found.slice(0, limit);
+    return { orders: page.map(toResponse), next_cursor: found.length > limit ? page.at(-1)!.id : null };
   }
 
   async changeStatus(user: AuthUser, orderId: string, to: OrderStatus): Promise<OrderResponseDto> {

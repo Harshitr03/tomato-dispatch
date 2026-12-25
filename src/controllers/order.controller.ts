@@ -5,6 +5,7 @@ import { ROLES } from '../common/roles.js';
 import {
   createOrderHeadersSchema,
   createOrderSchema,
+  listOrdersSchema,
   orderParamsSchema,
   updateOrderStatusSchema,
 } from '../dtos/order.dto.js';
@@ -27,7 +28,7 @@ export class OrderController {
       { onRequest: [this.guard.allow('customer'), this.rateLimit.perUser('create_order')] },
       (request, reply) => this.createOrder(request, reply),
     );
-    app.get('/api/orders', { onRequest: this.guard.allow('customer') }, (request, reply) =>
+    app.get('/api/orders', { onRequest: this.guard.allow('customer', 'restaurant', 'rider') }, (request, reply) =>
       this.listOrders(request, reply),
     );
     app.get('/api/orders/:id', { onRequest: this.guard.allow(...ROLES) }, (request, reply) =>
@@ -39,7 +40,8 @@ export class OrderController {
   }
 
   private async listOrders(request: FastifyRequest, reply: FastifyReply) {
-    return reply.send(await this.orderService.listOrders(currentUser(request).id));
+    const dto = listOrdersSchema.parse(request.query);
+    return reply.send(await this.orderService.listOrders(currentUser(request), dto));
   }
 
   private async getOrder(request: FastifyRequest, reply: FastifyReply) {

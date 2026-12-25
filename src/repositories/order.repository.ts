@@ -63,6 +63,20 @@ const SELECT_PROGRESS = `
     FROM offers WHERE order_id = o.id
   ) f ON true`;
 
+const OWNER_COLUMN = { customer: 'customer_id', restaurant: 'restaurant_id', rider: 'rider_id' } as const;
+
+export interface OrderOwner {
+  role: keyof typeof OWNER_COLUMN;
+  id: string;
+}
+
+export interface OrderPage {
+  statuses?: OrderStatus[];
+  /** Id of the last order on the page before. */
+  cursor?: string;
+  limit: number;
+}
+
 interface OrderRow {
   id: string;
   customer_id: string;
@@ -173,10 +187,18 @@ export class OrderRepository {
     return rows[0] ? toOrder(rows[0]) : null;
   }
 
-  async findByCustomer(customerId: string, limit: number): Promise<Order[]> {
+  /** Newest first. A cursor that is not one of the owner's orders gives an empty page. */
+  async findPage(owner: OrderOwner, { statuses, cursor, limit }: OrderPage): Promise<Order[]> {
+    const column = OWNER_COLUMN[owner.role];
     const { rows } = await this.pool.query<OrderRow>(
-      `${SELECT_ORDER} WHERE o.customer_id = $1 ORDER BY o.created_at DESC LIMIT $2`,
-      [customerId, limit],
+      `${SELECT_ORDER}
+       WHERE o.${column} = $1
+         AND ($2::text[] IS NULL OR o.status = ANY($2))
+         AND ($3::uuid IS NULL OR (o.created_at, o.id) < (
+           SELECT c.created_at, c.id FROM orders c WHERE c.id = $3 AND c.${column} = $1
+         ))
+       ORDER BY o.created_at DESC, o.id DESC LIMIT $4`,
+      [owner.id, statuses ?? null, cursor ?? null, limit],
     );
     return rows.map(toOrder);
   }

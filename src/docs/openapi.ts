@@ -9,6 +9,7 @@ import { healthResponseSchema } from '../dtos/health.dto.js';
 import {
   createOrderHeadersSchema,
   createOrderSchema,
+  listOrdersSchema,
   orderParamsSchema,
   orderResponseSchema,
   ordersResponseSchema,
@@ -175,8 +176,10 @@ const OPERATIONS: Operation[] = [
     path: '/api/orders',
     tag: 'Orders',
     summary: 'List my orders',
-    description: 'The newest 50, newest first.',
-    roles: ['customer'],
+    description:
+      'Newest first. Customers see what they ordered, restaurants what was ordered from them, and riders what they were assigned.',
+    roles: ['customer', 'restaurant', 'rider'],
+    query: listOrdersSchema,
     success: { status: 200, schema: 'Orders' },
   },
   {

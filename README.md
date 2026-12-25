@@ -127,6 +127,13 @@ refuses it, the app draws a plain map with true distances.
 
 An illegal move is a 409, a legal move by the wrong role is a 403, and someone else's order is a 404.
 
+`GET /api/orders` lists a customer's orders, a restaurant's incoming ones, or a rider's assigned ones, newest first. Filter
+with `status`, which can be repeated, and page with `limit` (up to 100) and `cursor`:
+
+```bash
+curl -s "localhost:3000/api/orders?status=PLACED&status=ACCEPTED&limit=20" -H "authorization: Bearer $TOKEN"
+```
+
 ## Payments
 
 `POST /api/payments/webhook` receives `payment.succeeded` events signed with `PAYMENT_WEBHOOK_SECRET`:

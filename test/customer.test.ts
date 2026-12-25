@@ -130,8 +130,67 @@ describe('GET /api/orders', () => {
     const { orders } = (await get('/api/orders')).json();
     expect(orders.map((o: { id: string }) => o.id)).toEqual([second.id, first.id]);
     expect(orders[1]).toEqual(first);
-    const rider = await signToken(await createUser('rider'), 'rider');
-    expect((await get('/api/orders', rider)).statusCode).toBe(403);
+    const admin = await signToken(await createUser('admin'), 'admin');
+    expect((await get('/api/orders', admin)).statusCode).toBe(403);
+  });
+
+  const naan = [{ name: 'Naan', quantity: 1, price: 40 }];
+  const idsOf = async (url: string, token: string) =>
+    (await get(url, token)).json().orders.map((order: { id: string }) => order.id);
+
+  it('shows a restaurant and a rider only their own orders', async () => {
+    const otherKitchen = await createRestaurant('Other', []);
+    const [mine, theirs] = [(await place(naan)).json().id, (await place(naan, 'other', otherKitchen)).json().id];
+    const riderId = await createUser('rider');
+    await pool.query('UPDATE orders SET rider_id = $2 WHERE id = $1', [theirs, riderId]);
+
+    expect(await idsOf('/api/orders', await signToken(kitchenId, 'restaurant'))).toEqual([mine]);
+    expect(await idsOf('/api/orders', await signToken(otherKitchen, 'restaurant'))).toEqual([theirs]);
+    expect(await idsOf('/api/orders', await signToken(riderId, 'rider'))).toEqual([theirs]);
+    expect(await idsOf('/api/orders', await signToken(await createUser('rider'), 'rider'))).toEqual([]);
+  });
+
+  it('filters by one status or several', async () => {
+    const [placed, ready, cancelled] = [
+      (await place(naan)).json().id,
+      (await place(naan)).json().id,
+      (await place(naan)).json().id,
+    ];
+    await pool.query(`UPDATE orders SET status = 'READY', paid_at = now() WHERE id = $1`, [ready]);
+    await pool.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = $1`, [cancelled]);
+    expect(await idsOf('/api/orders?status=READY', customer)).toEqual([ready]);
+    expect(await idsOf('/api/orders?status=READY&status=PLACED', customer)).toEqual([ready, placed]);
+    expect(await idsOf('/api/orders?status=DELIVERED', customer)).toEqual([]);
+  });
+
+  it('pages through every order once, even those placed at the same moment', async () => {
+    for (let i = 0; i < 5; i++) await place(naan);
+    await pool.query('UPDATE orders SET created_at = now()');
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const page: { orders: { id: string }[]; next_cursor: string | null } = (
+        await get(`/api/orders?limit=2${cursor ? `&cursor=${cursor}` : ''}`)
+      ).json();
+      seen.push(...page.orders.map((order) => order.id));
+      cursor = page.next_cursor;
+      pages++;
+    } while (cursor && pages < 10);
+    expect(pages).toBe(3);
+    expect(new Set(seen).size).toBe(5);
+    expect(seen).toHaveLength(5);
+  });
+
+  it("gives nothing for a cursor from someone else's order", async () => {
+    const other = await signToken(await createUser('customer'), 'customer');
+    const theirs = (await place(naan, 'theirs', kitchenId, other)).json().id;
+    await place(naan);
+    expect(await idsOf(`/api/orders?cursor=${theirs}`, customer)).toEqual([]);
+  });
+
+  it.each(['status=COOKING', 'limit=0', 'limit=101', 'limit=', 'cursor=nope'])('refuses ?%s', async (query) => {
+    expect((await get(`/api/orders?${query}`)).statusCode).toBe(400);
   });
 });
 
