@@ -2,9 +2,11 @@ import { loadConfig } from '../common/config.js';
 import { logger } from '../common/logger.js';
 import { toPaise } from '../common/money.js';
 import { createPool } from '../db/pool.js';
+import { seedDemoAccounts } from './demo-accounts.js';
 import { DEMO_RESTAURANTS } from './demo-restaurants.js';
 
-const pool = createPool(loadConfig().databaseUrl);
+const config = loadConfig();
+const pool = createPool(config.databaseUrl);
 try {
   for (const { id, name, lat, lng, menu } of DEMO_RESTAURANTS) {
     await pool.query(`INSERT INTO users (id, role) VALUES ($1, 'restaurant') ON CONFLICT (id) DO NOTHING`, [id]);
@@ -23,7 +25,11 @@ try {
       );
     }
   }
-  logger.info('[Seed][run] demo restaurants ready', { restaurant_count: DEMO_RESTAURANTS.length });
+  await seedDemoAccounts(pool, config.evalHooks);
+  logger.info('[Seed][run] demo data ready', {
+    restaurant_count: DEMO_RESTAURANTS.length,
+    demo_logins: config.evalHooks,
+  });
 } finally {
   await pool.end();
 }
