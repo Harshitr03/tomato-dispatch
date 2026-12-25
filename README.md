@@ -1,8 +1,46 @@
 # Tomato Dispatch
 
-Food delivery backend, built one feature at a time. So far: accounts with roles, placing an order that is safe to retry, paying for it, moving it through its statuses, tracking
-which riders are online, assigning each ready order to the nearest free rider, showing customers their order live, answering
-questions about an order, and limiting how fast each caller can send requests.
+A food delivery backend that gives each ready order to the nearest free rider and lets the customer follow it live, with a
+customer app on top.
+
+- **Live site:** <https://tomato-dispatch-jet.vercel.app>
+- **API docs:** <https://tomato-dispatch-jet.vercel.app/docs>
+- **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| M1 Accounts, roles, validation, one error format | Done |
+| M2 Order statuses and idempotent ordering | Done |
+| M3 Rider locations, offline after 60 seconds | Done |
+| M4 Dispatch with 30-second offers | Done |
+| M5 Live tracking with ETA | Done |
+| M6 Signed payment webhook | Done |
+| M7 AI support and delay reasons | Done |
+| G1 Tests for dispatch races | Done, in `test/dispatch.test.ts` |
+| G2 Simulator | Done, `npm run simulate` |
+| Bonus: rate limiting | Done |
+| Bonus: batching two orders on one route | Not built. A rider can carry two orders, but they are not matched by route |
+| Bonus: surge-aware assignment | Not built |
+| Customer app | Done |
+| Restaurant and rider screens | Not built. Use the API or `npm run demo` |
+
+## Test logins
+
+The password for all three is `tomato-demo-2026`.
+
+| Role | Email | Use it in |
+|---|---|---|
+| Customer | `customer@tomato.example` | The app, or the API |
+| Restaurant, Cubbon Tandoor | `restaurant@tomato.example` | The API |
+| Rider | `rider@tomato.example` | The API |
+
+For the API, open `/docs`, send `POST /api/auth/login`, then paste the token under **Authorize**. Anyone can use these
+accounts, so do not put anything private in them. They work only while `EVAL_HOOKS_ENABLED=true`: `npm run db:seed` creates
+them, and running it with the hooks off locks them. There is no public admin login, because an admin can cancel other people's orders.
+
+## Setup
 
 Needs Node 26 and Docker.
 
@@ -48,8 +86,7 @@ without one, such as those from `/api/eval/actors`, accept any items.
 ## Customer app
 
 `web/` is a React app: browse the kitchens, fill a basket, then sign in to order, pay, and
-follow the rider live. The server serves the built
-files from `web/dist`, so the app and the API share one address.
+follow the rider live. The server serves the built files from `web/dist`, so the app and the API share one address.
 
 There are no restaurant or rider screens yet. To see an order move, play those parts with a script while the server runs:
 
@@ -245,7 +282,7 @@ seq 40 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' localhost:300
 3. In Settings > Environment Variables, check that `DATABASE_URL` and `REDIS_URL` exist (`REDIS_URL` must start with
    `rediss://`), and add `JWT_SECRET` (from `openssl rand -hex 32`), `PAYMENT_WEBHOOK_SECRET` and `EVAL_HOOKS_ENABLED=true`.
    The Cloudflare and Google Maps values are optional.
-4. Redeploy. Each production build applies new migrations and refreshes the demo kitchens.
+4. Redeploy. Each production build applies new migrations and refreshes the demo kitchens and logins.
 5. Check it from your computer:
 
 ```bash
@@ -255,7 +292,8 @@ PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test npx tsx src/scripts/simulate.ts --ur
 The free limits are monthly: 1 million requests on Vercel, which pauses the site for 30 days when they run out, and
 500,000 commands on Upstash. A 300-order simulation uses about 14,000 requests and 9,000 commands, so do not leave one running.
 
-`EVAL_HOOKS_ENABLED=true` lets anyone create test accounts and mark their own orders as paid. Turn it off after grading.
+`EVAL_HOOKS_ENABLED=true` lets anyone create test accounts and mark their own orders as paid. After grading, set it to `false` and
+redeploy, which also locks the test logins.
 
 `GET /health` returns 503 when Postgres is down, and 200 with `degraded` when only Redis is, because orders can still be
 placed then. The `Dockerfile` runs the same app as one always-on server, for any host that takes containers.
@@ -268,6 +306,22 @@ placed then. The `Dockerfile` runs the same app as one always-on server, for any
 Admins cannot register. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters) and run `npm run admin:create`.
 
 `npm test` runs against a separate `tomato_test` database.
+
+## AI usage log
+
+Claude (Opus, through Claude Code) wrote most of the code, tests and documents here, one feature at a time, at my direction.
+
+| Area | What AI did | What I decided |
+|---|---|---|
+| Structure | Wrote the code | Controllers, DTOs, services and repositories, built one feature at a time |
+| Backend features | Wrote the code and tests | The order they were built in |
+| AI support | Wrote the tools and the answer checks | Cloudflare Workers AI over Gemini |
+| Customer app | Wrote the screens and styles | A real app feel, realistic pictures, Google Maps, and browsing without signing in |
+| Food pictures | FLUX.2 klein on Workers AI made them, from prompts Claude wrote | Photos in place of the first drawn versions |
+| Deployment | Moved dispatch to Vercel Queues and fixed the failed start | Vercel over Render, and I set up the hosting |
+| Documents | Wrote this README and `ARCHITECTURE.md` | |
+
+AI also runs in the product: Workers AI words the support answers, which are checked against the order's real data.
 
 ## Layers
 
