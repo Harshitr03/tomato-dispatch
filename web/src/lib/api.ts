@@ -2,7 +2,7 @@ import type { AuthResponseDto } from '../../../src/dtos/auth.dto.js';
 import type { CreateOrderDto, OrderResponseDto, OrdersResponseDto } from '../../../src/dtos/order.dto.js';
 import type { RestaurantResponseDto, RestaurantsResponseDto } from '../../../src/dtos/restaurant.dto.js';
 import type { SupportAnswerDto } from '../../../src/dtos/support.dto.js';
-import { readToken, signOut } from './session';
+import { expireSession, readToken } from './session';
 
 export type { OrderResponseDto, RestaurantResponseDto, RestaurantsResponseDto, SupportAnswerDto };
 
@@ -34,7 +34,7 @@ export async function send(path: string, init: RequestInit = {}): Promise<Respon
 
   const body = await response.json().catch(() => null);
   const code: string = body?.error?.code ?? 'UNKNOWN';
-  if (code === 'UNAUTHENTICATED') signOut();
+  if (code === 'UNAUTHENTICATED') expireSession();
   if (code === 'RATE_LIMITED') {
     const seconds = response.headers.get('retry-after');
     throw new ApiError(429, code, `Too many tries. Wait ${seconds} seconds, then try again.`);

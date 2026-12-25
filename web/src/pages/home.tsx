@@ -8,6 +8,7 @@ import { api, type RestaurantsResponseDto } from '../lib/api';
 import { FURTHEST_METRES, useDropoff, whereAmI } from '../lib/dropoff';
 import { formatDistance } from '../lib/format';
 import { tableOf } from '../lib/pictures';
+import { useSignedIn } from '../lib/session';
 import { isFinished, shortStatus } from '../lib/status';
 import { useLoad } from '../lib/use-load';
 
@@ -15,30 +16,14 @@ type Kitchen = RestaurantsResponseDto['restaurants'][number];
 
 export function HomePage() {
   const { data, error, reload } = useLoad(api.restaurants);
-  const orders = useLoad(api.orders);
+  const signedIn = useSignedIn();
   const { dropoff, deliverTo } = useDropoff();
   const kitchens = data?.restaurants ?? [];
-  const active = orders.data?.orders.filter((order) => !isFinished(order.status)) ?? [];
-  const nameOf = (id: string) => kitchens.find((kitchen) => kitchen.id === id)?.name ?? 'Your order';
 
   return (
     <main className="page">
       <title>Kitchens on Tomato</title>
-      {active.length > 0 && (
-        <ul className="active-orders" aria-label="Orders in progress">
-          {active.slice(0, 3).map((order) => (
-            <li key={order.id}>
-              <Link to={`/orders/${order.id}`}>
-                <Dish name={order.items[0]!.name} eager />
-                <span>
-                  <b>{order.payment_status === 'UNPAID' ? 'Waiting for payment' : shortStatus(order.status)}</b>
-                  <span>{nameOf(order.restaurant_id)}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {signedIn && <ActiveOrders kitchens={kitchens} />}
 
       <div className="home-head">
         <h1>What are you hungry for?</h1>
@@ -83,6 +68,28 @@ export function HomePage() {
         </>
       )}
     </main>
+  );
+}
+
+function ActiveOrders({ kitchens }: { kitchens: Kitchen[] }) {
+  const { data } = useLoad(api.orders);
+  const active = data?.orders.filter((order) => !isFinished(order.status)) ?? [];
+  const nameOf = (id: string) => kitchens.find((kitchen) => kitchen.id === id)?.name ?? 'Your order';
+  if (active.length === 0) return null;
+  return (
+    <ul className="active-orders" aria-label="Orders in progress">
+      {active.slice(0, 3).map((order) => (
+        <li key={order.id}>
+          <Link to={`/orders/${order.id}`}>
+            <Dish name={order.items[0]!.name} eager />
+            <span>
+              <b>{order.payment_status === 'UNPAID' ? 'Waiting for payment' : shortStatus(order.status)}</b>
+              <span>{nameOf(order.restaurant_id)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

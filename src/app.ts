@@ -91,7 +91,7 @@ export function buildApp(services: Services, { evalHooks, trustedProxies, webRoo
   new HealthController(services.healthService).registerRoutes(app);
   new AuthController(services.authService, services.rateLimit).registerRoutes(app);
   new OrderController(services.orderService, services.guard, services.rateLimit).registerRoutes(app);
-  new RestaurantController(services.restaurantService, services.guard).registerRoutes(app);
+  new RestaurantController(services.restaurantService, services.rateLimit).registerRoutes(app);
   new PaymentController(services.paymentService).registerRoutes(app);
   new RiderController(services.riderService, services.guard, services.rateLimit).registerRoutes(app);
   new OfferController(services.offerService, services.guard).registerRoutes(app);

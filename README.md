@@ -47,7 +47,8 @@ without one, such as those from `/api/eval/actors`, accept any items.
 
 ## Customer app
 
-`web/` is a React app: sign up, choose a kitchen, order, pay, and follow the rider live. The server serves the built
+`web/` is a React app: browse the kitchens, fill a basket, then sign in to order, pay, and
+follow the rider live. The server serves the built
 files from `web/dist`, so the app and the API share one address.
 
 There are no restaurant or rider screens yet. To see an order move, play those parts with a script while the server runs:
@@ -202,6 +203,7 @@ Over a limit, the API answers 429 `RATE_LIMITED` with a `Retry-After` header in 
 |---|---|---|---|
 | Register | 30 | 30 | IP address |
 | Log in | 20 | 20 | IP address |
+| Browse restaurants and menus | 120 | 240 | IP address, on each server |
 | Place an order | 300 | 150 | User |
 | Send a rider location | 20 | 120 | User, on each server |
 | Ask support | 10 | 10 | User |
@@ -210,8 +212,8 @@ AI wording has its own allowance: 20 answers at once, then 20 a day per user. Be
 template. Other routes, including the payment webhook, are not limited.
 
 Each limit is a token bucket in Redis, checked and updated by one script, so it holds across several servers. The rider
-location limit is kept in each server's memory instead, because checking it in Redis would cost more than saving the ping. If Redis is
-down, requests are let through and the failure is logged. The numbers live in `src/common/rate-limits.ts`.
+location and browsing limits are kept in each server's memory instead, because checking them in Redis would cost more than the
+work they protect. If Redis is down, requests are let through and the failure is logged. The numbers live in `src/common/rate-limits.ts`.
 
 Behind a proxy, set `TRUSTED_PROXIES` to the address ranges it connects from. Otherwise every visitor appears to have the
 proxy's address and they all share one login limit.

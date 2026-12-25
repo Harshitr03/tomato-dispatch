@@ -10,10 +10,15 @@ export function signIn(token: string) {
   for (const listener of listeners) listener();
 }
 
-export function signOut() {
+/** For a token the server no longer accepts. The basket stays, so signing in again can pick it up. */
+export function expireSession() {
   localStorage.removeItem(KEY);
-  sessionStorage.clear();
   for (const listener of listeners) listener();
+}
+
+export function signOut() {
+  sessionStorage.clear();
+  expireSession();
 }
 
 function subscribe(listener: () => void) {

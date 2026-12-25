@@ -140,6 +140,14 @@ describe('per-address limits', () => {
     expect((await login(strict, '10.0.0.2')).statusCode).toBe(401);
   });
 
+  it('limits browsing by address, with the list and the menus sharing one allowance', async () => {
+    const strict = startApp({ rateLimits });
+    const browse = async (url: string, remoteAddress: string) => (await strict.inject({ url, remoteAddress })).statusCode;
+    expect(await browse('/api/restaurants', '10.0.0.1')).toBe(200);
+    expect(await browse(`/api/restaurants/${randomUUID()}`, '10.0.0.1')).toBe(429);
+    expect(await browse('/api/restaurants', '10.0.0.2')).toBe(200);
+  });
+
   it('ignores a forwarded address when there is no trusted proxy', async () => {
     const strict = startApp({ rateLimits });
     const responses = [
@@ -216,7 +224,7 @@ it('documents 429 on exactly the routes that are limited', async () => {
       if ((await call()).statusCode === 429) limited.push(name);
     }
   }
-  expect(limited.length).toBe(5);
+  expect(limited.length).toBe(7);
   expect(documented.sort()).toEqual(limited.sort());
 });
 

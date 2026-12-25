@@ -157,7 +157,7 @@ const OPERATIONS: Operation[] = [
     path: '/api/restaurants',
     tag: 'Restaurants',
     summary: 'List restaurants that have a menu',
-    roles: ROLES,
+    rateLimit: 'browse',
     success: { status: 200, schema: 'Restaurants' },
   },
   {
@@ -165,7 +165,7 @@ const OPERATIONS: Operation[] = [
     path: '/api/restaurants/{id}',
     tag: 'Restaurants',
     summary: 'Get a restaurant and its menu',
-    roles: ROLES,
+    rateLimit: 'browse',
     params: restaurantParamsSchema,
     success: { status: 200, schema: 'Restaurant' },
     errors: { 404: '`RESTAURANT_NOT_FOUND`' },

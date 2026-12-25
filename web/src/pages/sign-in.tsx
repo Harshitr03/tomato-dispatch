@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { Dish } from '../components/dish';
 import { Problem } from '../components/problem';
 import { Tomato } from '../components/tomato';
@@ -12,7 +13,14 @@ const MESSAGES: Record<string, string> = {
 
 const TABLE = ['Butter Chicken', 'Chicken Biryani', 'Benne Masala Dosa', 'Prawn Ghee Roast', 'Garlic Naan', 'Solkadhi', 'Paneer Tikka'];
 
-export function SignInPage() {
+export interface SignInState {
+  /** Where to go once signed in. */
+  from?: string;
+  /** Set when the visitor was placing an order. */
+  basketOpen?: boolean;
+}
+
+export function SignInPage({ ordering = false }: { ordering?: boolean }) {
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,11 +54,12 @@ export function SignInPage() {
         ))}
       </div>
       <div className="signin-side">
-        <p className="wordmark">
+        <Link to="/" className="wordmark">
           <Tomato />
           Tomato
-        </p>
-        <h1>Bengaluru’s kitchens, followed all the way to your door</h1>
+        </Link>
+        <h1>{ordering ? 'Sign in to place your order' : 'Bengaluru’s kitchens, followed all the way to your door'}</h1>
+        {ordering && <p>Your basket is saved. You’ll come straight back to it.</p>}
         <form onSubmit={submit}>
           <label>
             Email

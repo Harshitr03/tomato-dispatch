@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { distanceMetres, type Location } from '../../../src/common/geo.js';
 import { Dish, Spread } from '../components/dish';
 import { Icon } from '../components/icon';
@@ -10,9 +10,12 @@ import { useBasket } from '../lib/basket';
 import { FURTHEST_METRES, useDropoff, whereAmI } from '../lib/dropoff';
 import { formatDistance, formatRupees } from '../lib/format';
 import { tableOf } from '../lib/pictures';
+import { readToken } from '../lib/session';
 import { useLoad } from '../lib/use-load';
+import type { SignInState } from './sign-in';
 
 const MOST_PER_DISH = 20;
+const WIDE = '(min-width: 56.01rem)';
 
 export function RestaurantPage() {
   const { id } = useParams() as { id: string };
@@ -60,9 +63,13 @@ function Menu({ restaurant, onMenuChanged }: { restaurant: RestaurantResponseDto
     }
   }
 
+  const signInFirst = () =>
+    navigate('/sign-in', { state: { from: `/restaurants/${restaurant.id}`, basketOpen: true } satisfies SignInState });
+
   async function placeOrder() {
     if (!dropoff) return setProblem(new Error('Tap the map to show where you are, then place the order.'));
     if (tooFar) return setProblem(new Error('That’s too far for this kitchen. Pick a place within 15 km.'));
+    if (!readToken()) return signInFirst();
     setBusy(true);
     setProblem(null);
     try {
@@ -70,6 +77,7 @@ function Menu({ restaurant, onMenuChanged }: { restaurant: RestaurantResponseDto
       basket.clear();
       navigate(`/orders/${order.id}`);
     } catch (caught) {
+      if (caught instanceof ApiError && caught.code === 'UNAUTHENTICATED') return signInFirst();
       const changed = caught instanceof ApiError && caught.code === 'MENU_CHANGED';
       if (changed) onMenuChanged();
       setProblem(changed ? new Error('The menu just changed. Check your basket, then order again.') : (caught as Error));
@@ -190,12 +198,13 @@ function Menu({ restaurant, onMenuChanged }: { restaurant: RestaurantResponseDto
 
 /** On a phone the basket slides up over the menu. On a wide screen it is always beside it. */
 function useBasketSheet() {
-  const [open, setOpen] = useState(false);
+  const { state } = useLocation() as { state: { basketOpen?: boolean } | null };
+  const [open, setOpen] = useState(() => state?.basketOpen === true && !window.matchMedia(WIDE).matches);
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
-    const wide = window.matchMedia('(min-width: 56.01rem)');
+    const wide = window.matchMedia(WIDE);
     window.addEventListener('keydown', onKey);
     wide.addEventListener('change', close);
     return () => {

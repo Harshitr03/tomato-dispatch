@@ -1,22 +1,21 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { AuthGuard } from '../common/auth.guard.js';
-import { ROLES } from '../common/roles.js';
+import type { RateLimitGuard } from '../common/rate-limit.guard.js';
 import { restaurantParamsSchema } from '../dtos/restaurant.dto.js';
 import type { RestaurantService } from '../services/restaurant.service.js';
 
 export class RestaurantController {
   private readonly restaurantService: RestaurantService;
-  private readonly guard: AuthGuard;
+  private readonly rateLimit: RateLimitGuard;
 
-  constructor(restaurantService: RestaurantService, guard: AuthGuard) {
+  constructor(restaurantService: RestaurantService, rateLimit: RateLimitGuard) {
     this.restaurantService = restaurantService;
-    this.guard = guard;
+    this.rateLimit = rateLimit;
   }
 
   registerRoutes(app: FastifyInstance): void {
-    const signedIn = { onRequest: this.guard.allow(...ROLES) };
-    app.get('/api/restaurants', signedIn, (request, reply) => this.listRestaurants(request, reply));
-    app.get('/api/restaurants/:id', signedIn, (request, reply) => this.getRestaurant(request, reply));
+    const limited = { onRequest: this.rateLimit.perAddress('browse') };
+    app.get('/api/restaurants', limited, (request, reply) => this.listRestaurants(request, reply));
+    app.get('/api/restaurants/:id', limited, (request, reply) => this.getRestaurant(request, reply));
   }
 
   private async listRestaurants(_request: FastifyRequest, reply: FastifyReply) {

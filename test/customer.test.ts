@@ -71,6 +71,18 @@ describe('restaurants', () => {
     expect((await get(`/api/restaurants/${randomUUID()}`)).statusCode).toBe(404);
     expect((await get('/api/restaurants/nope')).statusCode).toBe(400);
   });
+
+  it.each([
+    ['no token', {}],
+    ['an expired or broken token', { authorization: 'Bearer nonsense' }],
+  ])('shows menus, but not orders, to a visitor with %s', async (_name, headers) => {
+    const visit = async (url: string) => (await app.inject({ url, headers })).statusCode;
+    expect(await visit('/api/restaurants')).toBe(200);
+    expect(await visit(`/api/restaurants/${kitchenId}`)).toBe(200);
+    expect(await visit('/api/orders')).toBe(401);
+    const order = await app.inject({ method: 'POST', url: '/api/orders', headers, payload: {} });
+    expect(order.statusCode).toBe(401);
+  });
 });
 
 describe('ordering from a menu', () => {

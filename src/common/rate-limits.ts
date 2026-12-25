@@ -10,6 +10,8 @@ export interface RateLimit {
 export const RATE_LIMITS = {
   register: { burst: 30, perMinute: 30 },
   login: { burst: 20, perMinute: 20 },
+  // Generous because phones on one mobile network can share an address.
+  browse: { burst: 120, perMinute: 240, perServer: true },
   // Generous because the launch load test may send all 300 of its orders as one customer.
   create_order: { burst: 300, perMinute: 150 },
   // Checking this in Redis would cost more commands than saving the ping it protects Redis from.

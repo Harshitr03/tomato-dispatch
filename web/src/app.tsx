@@ -1,4 +1,5 @@
-import { Link, NavLink, Route, Routes } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Icon } from './components/icon';
 import { Tomato } from './components/tomato';
 import { signOut, useSignedIn } from './lib/session';
@@ -6,10 +7,64 @@ import { HomePage } from './pages/home';
 import { OrderPage } from './pages/order';
 import { OrdersPage } from './pages/orders';
 import { RestaurantPage } from './pages/restaurant';
-import { SignInPage } from './pages/sign-in';
+import { SignInPage, type SignInState } from './pages/sign-in';
 
 export function App() {
-  if (!useSignedIn()) return <SignInPage />;
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignInRoute />} />
+      <Route
+        path="/orders"
+        element={
+          <CustomersOnly>
+            <OrdersPage />
+          </CustomersOnly>
+        }
+      />
+      <Route
+        path="/orders/:id"
+        element={
+          <CustomersOnly>
+            <OrderPage />
+          </CustomersOnly>
+        }
+      />
+      <Route path="/" element={<WithBar><HomePage /></WithBar>} />
+      <Route path="/restaurants/:id" element={<WithBar><RestaurantPage /></WithBar>} />
+      <Route
+        path="*"
+        element={
+          <WithBar>
+            <main className="page">
+              <h1>There’s nothing at this address</h1>
+              <Link to="/">See all kitchens</Link>
+            </main>
+          </WithBar>
+        }
+      />
+    </Routes>
+  );
+}
+
+function SignInRoute() {
+  const { from = '/', basketOpen } = (useLocation().state ?? {}) as SignInState;
+  return useSignedIn() ? <Navigate to={from} state={{ basketOpen }} replace /> : <SignInPage ordering={basketOpen} />;
+}
+
+function CustomersOnly({ children }: { children: ReactNode }) {
+  return useSignedIn() ? <WithBar>{children}</WithBar> : <SignInPage />;
+}
+
+function WithBar({ children }: { children: ReactNode }) {
+  const signedIn = useSignedIn();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  function leave() {
+    signOut();
+    navigate('/');
+  }
+
   return (
     <>
       <header className="topbar">
@@ -19,35 +74,27 @@ export function App() {
         </Link>
         <nav aria-label="Main">
           <div className="tabs">
-          <NavLink className="tab" to="/" end>
-            <Icon name="kitchens" />
-            Kitchens
-          </NavLink>
-          <NavLink className="tab" to="/orders">
-            <Icon name="orders" />
-            Your orders
-          </NavLink>
+            <NavLink className="tab" to="/" end>
+              <Icon name="kitchens" />
+              Kitchens
+            </NavLink>
+            <NavLink className="tab" to="/orders">
+              <Icon name="orders" />
+              Your orders
+            </NavLink>
           </div>
-          <button type="button" onClick={signOut}>
-            Sign out
-          </button>
+          {signedIn ? (
+            <button type="button" onClick={leave}>
+              Sign out
+            </button>
+          ) : (
+            <Link to="/sign-in" state={{ from: pathname } satisfies SignInState}>
+              Sign in
+            </Link>
+          )}
         </nav>
       </header>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/restaurants/:id" element={<RestaurantPage />} />
-        <Route path="/orders" element={<OrdersPage />} />
-        <Route path="/orders/:id" element={<OrderPage />} />
-        <Route
-          path="*"
-          element={
-            <main className="page">
-              <h1>There’s nothing at this address</h1>
-              <Link to="/">See all kitchens</Link>
-            </main>
-          }
-        />
-      </Routes>
+      {children}
     </>
   );
 }
