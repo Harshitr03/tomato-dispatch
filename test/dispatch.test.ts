@@ -53,12 +53,12 @@ const startWorker = async () => {
     rescheduleEveryMs: 300,
   });
 };
-const createOrder = async (status = 'READY'): Promise<string> => {
+const createOrder = async (status = 'READY', dropoff = { lat: 12.98, lng: 77.6 }): Promise<string> => {
   const { rows } = await pool.query(
     `INSERT INTO orders (customer_id, restaurant_id, status, total_paise, dropoff_lat, dropoff_lng,
                          idempotency_key, request_hash, paid_at)
-     VALUES ($1, $2, $3, 8000, 12.98, 77.6, gen_random_uuid(), '', now()) RETURNING id`,
-    [customerId, restaurantId, status],
+     VALUES ($1, $2, $3, 8000, $4, $5, gen_random_uuid(), '', now()) RETURNING id`,
+    [customerId, restaurantId, status, dropoff.lat, dropoff.lng],
   );
   await pool.query(
     `INSERT INTO order_items (order_id, line_no, name, quantity, price_paise) VALUES ($1, 1, 'Naan', 2, 4000)`,
@@ -239,6 +239,68 @@ describe('dispatch rules', () => {
     expect((await accept(other, offer!.offer_id)).statusCode).toBe(404);
     expect((await call(other, 'rider', 'GET', `/api/riders/${rider}/offers`)).statusCode).toBe(403);
     expect((await call(other, 'rider', 'POST', `/api/riders/${rider}/offers/${offer!.offer_id}/accept`)).statusCode).toBe(403);
+  });
+});
+
+describe('batching', () => {
+  const dispatch = (order: string) => services.dispatchService.dispatchOrder(order);
+  const give = async (order: string, rider: string, status = 'READY') =>
+    pool.query('UPDATE orders SET rider_id = $2, status = $3 WHERE id = $1', [order, rider, status]);
+
+  it('prefers a rider collecting from the same kitchen for the same route over a nearer one', async () => {
+    const [near, collecting] = [await riderAt(100), await riderAt(900)];
+    await give(await createOrder('READY', north(3_000)), collecting);
+    const second = await createOrder('READY', north(2_000));
+    await dispatch(second);
+    expect((await offersOf(collecting)).map((offer) => offer.order_id)).toEqual([second]);
+    expect(await offersOf(near)).toEqual([]);
+  });
+
+  it.each([
+    ['is going the other way', north(-3_000), 'READY', 2],
+    ['has already left the kitchen', north(3_000), 'PICKED_UP', 2],
+    ['is full', north(3_000), 'READY', 1],
+  ])('offers to the nearest rider when the other one %s', async (_why, dropoff, status, capacity) => {
+    const [near, busy] = [await riderAt(100), await riderAt(900, capacity)];
+    await give(await createOrder('READY', dropoff), busy, status);
+    await dispatch(await createOrder('READY', north(2_000)));
+    expect(await offersOf(near)).toHaveLength(1);
+    expect(await offersOf(busy)).toEqual([]);
+  });
+
+  it('does not batch orders from two kitchens', async () => {
+    const [near, busy] = [await riderAt(100), await riderAt(900)];
+    const first = await createOrder('READY', north(3_000));
+    const otherKitchen = await createUser('restaurant');
+    await pool.query(`INSERT INTO restaurants (id, name, lat, lng) VALUES ($1, 'Next door', $2, $3)`, [
+      otherKitchen,
+      KITCHEN.lat,
+      KITCHEN.lng,
+    ]);
+    await pool.query('UPDATE orders SET restaurant_id = $2 WHERE id = $1', [first, otherKitchen]);
+    await give(first, busy);
+    await dispatch(await createOrder('READY', north(2_000)));
+    expect(await offersOf(near)).toHaveLength(1);
+  });
+
+  it('asks someone else once that rider lets the offer expire', async () => {
+    dispatchOptions.offerTtlMs = 50;
+    const [near, collecting] = [await riderAt(100), await riderAt(900)];
+    await give(await createOrder('READY', north(3_000)), collecting);
+    const second = await createOrder('READY', north(2_000));
+    await dispatch(second);
+    await sleep(80);
+    dispatchOptions.offerTtlMs = 30_000;
+    await dispatch(second);
+    expect((await offersOf(near)).map((offer) => offer.order_id)).toEqual([second]);
+  });
+
+  it('fills one slot, never more, when 10 matching orders arrive together', async () => {
+    const collecting = await riderAt(900, 2);
+    await give(await createOrder('READY', north(3_000)), collecting);
+    const orders = await Promise.all(Array.from({ length: 10 }, () => createOrder('READY', north(2_000))));
+    await Promise.all(orders.map(dispatch));
+    expect(await offersOf(collecting)).toHaveLength(1);
   });
 });
 

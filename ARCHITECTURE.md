@@ -157,6 +157,16 @@ Two workers may handle the same order at once, because queues can deliver a mess
 `test/dispatch.test.ts` races these on purpose. A run of 300 orders and 100 riders over 2 minutes against the live site on
 25 December 2026 delivered all 300, with none assigned twice.
 
+## Batching
+
+Dispatch asks a rider who is about to collect from the same kitchen first, when both drop-offs fit one route. The detour is
+the shorter kitchen-to-customer leg plus the distance between customers, minus the longer leg, and may be at most 1 km.
+
+This only changes who is asked first. The locks, the unique index and the capacity check above still decide who gets the
+order, so a wrong guess here can cost time but never a double assignment.
+
+The ETA does not yet add the time for the other stop.
+
 ## What happens when a rider accepts too late
 
 The accept locks the order and rider, then compares `expires_at` with the database clock, so clocks that differ between

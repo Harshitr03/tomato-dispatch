@@ -1,7 +1,7 @@
-import type { Location } from '../common/geo.js';
+import { fitsRoute, type Pickup } from '../common/batching.js';
 import { logger } from '../common/logger.js';
 import type { DispatchQueue } from '../queues/dispatch.queue.js';
-import type { OfferRepository } from '../repositories/offer.repository.js';
+import type { AvailableRider, OfferRepository } from '../repositories/offer.repository.js';
 import type { OrderRepository } from '../repositories/order.repository.js';
 import type { RiderLocationRepository } from '../repositories/rider-location.repository.js';
 
@@ -54,15 +54,15 @@ export class DispatchService {
 
   private async offerToNearest(
     orderId: string,
-    pickup: Location,
+    order: Pickup,
   ): Promise<'offered' | 'already_offered' | 'no_rider'> {
-    const nearby = await this.locations.findNearestOnline(pickup, this.options.radiusMetres, MAX_CANDIDATES);
-    const riders = await this.offers.rankAvailableRiders(
+    const nearby = await this.locations.findNearestOnline(order, this.options.radiusMetres, MAX_CANDIDATES);
+    const available = await this.offers.findAvailableRiders(
       orderId,
       nearby.map((rider) => rider.riderId),
     );
 
-    for (const riderId of riders) {
+    for (const { riderId, isBatched } of rankRiders(order, available)) {
       const result = await this.offers.create(orderId, riderId, this.options.offerTtlMs);
       if (result.outcome === 'rider_full') continue;
       if (result.outcome !== 'created') return 'already_offered';
@@ -70,6 +70,7 @@ export class DispatchService {
         order_id: orderId,
         rider_id: riderId,
         offer_id: result.offerId,
+        batched: isBatched,
       });
       return 'offered';
     }
@@ -86,6 +87,13 @@ export class DispatchService {
     await Promise.all(orderIds.map((id) => this.queue.enqueue(id)));
     logger.info('[DispatchService][sweep] waiting orders queued', { count: orderIds.length });
   }
+}
+
+/** Riders asked least often first, then those already collecting here for the same route, then the nearest. */
+export function rankRiders(order: Pickup, nearestFirst: AvailableRider[]): { riderId: string; isBatched: boolean }[] {
+  return nearestFirst
+    .map(({ id, timesOffered, carried }) => ({ riderId: id, timesOffered, isBatched: fitsRoute(order, carried) }))
+    .sort((a, b) => a.timesOffered - b.timesOffered || Number(b.isBatched) - Number(a.isBatched));
 }
 
 /** Grows with the wait, so an abandoned order costs a few checks an hour rather than thousands a day. */

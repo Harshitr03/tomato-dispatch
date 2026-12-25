@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { Pickup } from '../common/batching.js';
 import type { OrderProgress } from '../common/delay.js';
 import type { Location } from '../common/geo.js';
 import type { OrderStatus } from '../common/order-status.js';
@@ -110,9 +111,7 @@ function toOrder(row: OrderRow): Order {
   };
 }
 
-export interface OrderNeedingRider {
-  lat: number;
-  lng: number;
+export interface OrderNeedingRider extends Pickup {
   waitedMs: number;
   /** Null when no rider is deciding right now. */
   offerEndsInMs: number | null;
@@ -206,7 +205,8 @@ export class OrderRepository {
   /** Where to collect the order, or null unless it is READY with no rider and no live offer. */
   async findNeedingRider(id: string): Promise<OrderNeedingRider | null> {
     const { rows } = await this.pool.query<OrderNeedingRider>(
-      `SELECT r.lat, r.lng,
+      `SELECT r.id AS "restaurantId", r.lat, r.lng,
+              json_build_object('lat', o.dropoff_lat, 'lng', o.dropoff_lng) AS dropoff,
               extract(epoch FROM clock_timestamp() - coalesce(
                 (SELECT max(h.created_at) FROM order_status_history h WHERE h.order_id = o.id AND h.to_status = 'READY'),
                 o.created_at

@@ -21,7 +21,7 @@ customer app on top.
 | G1 Tests for dispatch races | Done, in `test/dispatch.test.ts` |
 | G2 Simulator | Done, `npm run simulate` |
 | Bonus: rate limiting | Done |
-| Bonus: batching two orders on one route | Not built. A rider can carry two orders, but they are not matched by route |
+| Bonus: batching two orders on one route | Done |
 | Bonus: surge-aware assignment | Not built |
 | Customer app | Done |
 | Restaurant and rider screens | Not built. Use the API or `npm run demo` |
@@ -170,6 +170,9 @@ When an order becomes `READY`, a queue consumer (a BullMQ worker, or a function 
 - `GET /api/riders/:id/offers` lists the rider's open offers.
 - `POST /api/riders/:id/offers/:offerId/accept` assigns the order. Accepting late returns 409 `OFFER_EXPIRED`, and the
   order goes to the next rider.
+
+Orders on one route go together. If a rider still has to collect from the same kitchen, and taking this order too adds at
+most 1 km (in a straight line) to their trip, they are asked before nearer riders. If they let the offer expire, the next rider is asked as usual.
 
 How it stays correct under load:
 

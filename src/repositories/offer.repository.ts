@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { CarriedOrder } from '../common/batching.js';
 
 export type CreateOfferResult =
   | { outcome: 'created'; offerId: string }
@@ -7,6 +8,12 @@ export type CreateOfferResult =
 export type AcceptOfferResult =
   | { outcome: 'accepted' | 'already_accepted'; orderId: string }
   | { outcome: 'not_found' | 'expired' | 'order_unavailable' };
+
+export interface AvailableRider {
+  id: string;
+  timesOffered: number;
+  carried: CarriedOrder[];
+}
 
 export interface PendingOffer {
   offerId: string;
@@ -27,18 +34,23 @@ export class OfferRepository {
     this.pool = pool;
   }
 
-  /** Riders with a free slot: those offered this order least often first, otherwise in the given order. */
-  async rankAvailableRiders(orderId: string, riderIds: string[]): Promise<string[]> {
-    const { rows } = await this.pool.query<{ id: string }>(
-      `SELECT r.id
+  /** Riders with a free slot, in the given order. */
+  async findAvailableRiders(orderId: string, riderIds: string[]): Promise<AvailableRider[]> {
+    const { rows } = await this.pool.query<AvailableRider>(
+      `SELECT r.id,
+              (SELECT count(*)::int FROM offers f WHERE f.order_id = $1 AND f.rider_id = r.id) AS "timesOffered",
+              (SELECT coalesce(json_agg(json_build_object(
+                        'restaurantId', o.restaurant_id, 'status', o.status,
+                        'dropoff', json_build_object('lat', o.dropoff_lat, 'lng', o.dropoff_lng)
+                      )), '[]')
+               FROM orders o WHERE o.rider_id = r.id AND o.status IN ('READY', 'PICKED_UP')) AS carried
        FROM unnest($2::uuid[]) WITH ORDINALITY AS candidate (id, position)
        JOIN riders r ON r.id = candidate.id
        WHERE ${RIDER_LOAD} < r.capacity
-       ORDER BY (SELECT count(*) FROM offers f WHERE f.order_id = $1 AND f.rider_id = r.id),
-                candidate.position`,
+       ORDER BY candidate.position`,
       [orderId, riderIds],
     );
-    return rows.map((row) => row.id);
+    return rows;
   }
 
   async create(orderId: string, riderId: string, ttlMs: number): Promise<CreateOfferResult> {
