@@ -309,11 +309,12 @@ Admins cannot register. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters) 
 
 ## AI usage log
 
-Claude (Opus, through Claude Code) wrote most of the code, tests and documents here, one feature at a time, at my direction.
+Claude (Opus, through Claude Code) was the implementor and I was the orchestrator: I described the architecture, chose what to
+build and in what order, and reviewed the code.
 
-| Area | What AI did | What I decided |
+| Area | Claude implemented | I directed |
 |---|---|---|
-| Structure | Wrote the code | Controllers, DTOs, services and repositories, built one feature at a time |
+| Architecture | Wrote the code | Controllers, DTOs, services and repositories, built one feature at a time |
 | Backend features | Wrote the code and tests | The order they were built in |
 | AI support | Wrote the tools and the answer checks | Cloudflare Workers AI over Gemini |
 | Customer app | Wrote the screens and styles | A real app feel, realistic pictures, Google Maps, and browsing without signing in |
