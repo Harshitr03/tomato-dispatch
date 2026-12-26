@@ -216,8 +216,9 @@ answers from the same data instead. Delay reasons are worked out by plain rules,
 
 ## Known limits
 
-- **A lost queue message:** on Vercel, if all three attempts to queue an order fail, it is logged but stays unassigned. The
-  always-on server does not have this gap, because it sweeps for waiting orders every 2 seconds. A scheduled sweep would close it.
+- **A lost queue message costs time:** an always-on server sweeps for waiting orders every 2 seconds. On Vercel nothing runs
+  between requests, so each waiting order records when its next check is due. Riders asking for offers trigger a look for checks
+  more than 30 seconds late, at most every 10 seconds per server. If no rider asks, the order keeps waiting.
 - **The free plans suit a demo, not 50,000 orders a day.** One rider pinging every 5 seconds uses about 2,200 Redis commands
   an hour, against Upstash's free 500,000 a month.
 - **One region:** everything runs in Singapore. Vercel and Upstash offer Mumbai but Neon does not, and the functions need to

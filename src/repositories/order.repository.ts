@@ -38,6 +38,9 @@ const SELECT_ORDER = `
           FROM order_items i WHERE i.order_id = o.id) AS items
   FROM orders o`;
 
+// A check this late is treated as lost.
+const OVERDUE_AFTER_MS = 30_000;
+
 const IS_WAITING = `
   o.status = 'READY' AND o.rider_id IS NULL AND NOT EXISTS (
     SELECT 1 FROM offers f
@@ -273,15 +276,41 @@ export class OrderRepository {
     return rows.map((row) => row.id);
   }
 
+  async recordNextCheck(id: string, afterMs: number): Promise<void> {
+    await this.pool.query(
+      `UPDATE orders SET dispatch_due_at = clock_timestamp() + $2 * interval '1 millisecond'
+       WHERE id = $1 AND status = 'READY' AND rider_id IS NULL`,
+      [id, afterMs + OVERDUE_AFTER_MS],
+    );
+  }
+
+  /** Waiting orders whose check never ran. Each is given to one caller only, and again later if it stays waiting. */
+  async claimOverdue(limit: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `UPDATE orders SET dispatch_due_at = clock_timestamp() + $2 * interval '1 millisecond'
+       WHERE id IN (
+         SELECT o.id FROM orders o
+         WHERE ${IS_WAITING} AND (o.dispatch_due_at IS NULL OR o.dispatch_due_at <= clock_timestamp())
+         ORDER BY o.created_at LIMIT $1 FOR UPDATE SKIP LOCKED
+       )
+       RETURNING id`,
+      [limit, OVERDUE_AFTER_MS],
+    );
+    return rows.map((row) => row.id);
+  }
+
   /** Returns false when the order is no longer in the `from` status. */
   async updateStatus(id: string, from: OrderStatus, to: OrderStatus, actorId: string): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       `WITH updated AS (
-         UPDATE orders SET status = $3 WHERE id = $1 AND status = $2 RETURNING id
+         UPDATE orders
+         SET status = $3,
+             dispatch_due_at = CASE WHEN $3 = 'READY' THEN clock_timestamp() + $5 * interval '1 millisecond' END
+         WHERE id = $1 AND status = $2 RETURNING id
        )
        INSERT INTO order_status_history (order_id, from_status, to_status, actor_id)
        SELECT id, $2, $3, $4 FROM updated`,
-      [id, from, to, actorId],
+      [id, from, to, actorId, OVERDUE_AFTER_MS],
     );
     return rowCount === 1;
   }

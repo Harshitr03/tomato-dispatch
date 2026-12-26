@@ -61,6 +61,8 @@ export function createServices(dependencies: ServiceDependencies) {
   const orderService = new OrderService(orders, restaurants, dispatchQueue, events);
   const paymentService = new PaymentService(new PaymentRepository(pool), webhookSecret);
 
+  const dispatchService = new DispatchService(orders, offers, riderLocations, dispatchQueue, dispatch);
+
   return {
     healthService: new HealthService(new HealthRepository(pool, redis)),
     guard: new AuthGuard(tokens),
@@ -72,8 +74,8 @@ export function createServices(dependencies: ServiceDependencies) {
     paymentService,
     restaurantService: new RestaurantService(restaurants),
     riderService: new RiderService(riderLocations),
-    offerService: new OfferService(offers, orderService, events),
-    dispatchService: new DispatchService(orders, offers, riderLocations, dispatchQueue, dispatch),
+    offerService: new OfferService(offers, orderService, events, dispatchService),
+    dispatchService,
     trackingService: new TrackingService(orderService, orders, riderLocations, events, tracking),
     supportService: new SupportService(
       orderService,

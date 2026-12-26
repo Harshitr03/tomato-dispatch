@@ -10,6 +10,8 @@ const SWEEP_BATCH = 1_000;
 const EXPIRY_MARGIN_MS = 50;
 export const MIN_RECHECK_MS = 2_000;
 const MAX_RECHECK_MS = 60 * 60_000;
+const RECOVER_EVERY_MS = 10_000;
+const RECOVER_BATCH = 50;
 
 export interface DispatchOptions {
   offerTtlMs: number;
@@ -24,6 +26,7 @@ export class DispatchService {
   private readonly locations: RiderLocationRepository;
   private readonly queue: DispatchQueue;
   private readonly options: DispatchOptions;
+  private lastRecoveryAt = -Infinity;
 
   constructor(
     orders: OrderRepository,
@@ -50,6 +53,7 @@ export class DispatchService {
     const nextCheckMs =
       outcome === 'no_rider' ? recheckDelay(order.waitedMs) : (order.offerEndsInMs ?? this.options.offerTtlMs);
     await this.queue.enqueueAfter(orderId, nextCheckMs + EXPIRY_MARGIN_MS);
+    await this.orders.recordNextCheck(orderId, nextCheckMs);
   }
 
   private async offerToNearest(
@@ -79,6 +83,25 @@ export class DispatchService {
       online_nearby: nearby.length,
     });
     return 'no_rider';
+  }
+
+  /** Stands in for the sweeper on hosts where nothing runs between requests. Never throws, and mostly does nothing. */
+  async recoverLost(): Promise<void> {
+    const startedAt = performance.now();
+    if (this.options.hasSweeper || startedAt - this.lastRecoveryAt < RECOVER_EVERY_MS) return;
+    this.lastRecoveryAt = startedAt;
+    const durationMs = () => Math.round(performance.now() - startedAt);
+    try {
+      const orderIds = await this.orders.claimOverdue(RECOVER_BATCH);
+      if (orderIds.length === 0) return;
+      await Promise.all(orderIds.map((id) => this.queue.enqueueAfter(id, 0)));
+      logger.warn('[DispatchService][recoverLost] orders with a lost check queued again', {
+        count: orderIds.length,
+        duration_ms: durationMs(),
+      });
+    } catch (error) {
+      logger.error('[DispatchService][recoverLost] recovery failed', { duration_ms: durationMs(), error });
+    }
   }
 
   async sweep(): Promise<void> {

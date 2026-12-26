@@ -11,7 +11,7 @@ const RETRY_AFTER_MS = 200;
 
 export type SendMessage = (topic: string, message: DispatchJobData, options: SendOptions) => Promise<unknown>;
 
-/** For Vercel, which calls api/dispatch.js with each message. Nothing sweeps there, so a lost message loses the order. */
+/** For Vercel, which calls api/dispatch.js with each message. Nothing sweeps there, so recoverLost finds orders whose message was lost. */
 export class VercelDispatchQueue implements DispatchQueue {
   private readonly send: SendMessage;
 

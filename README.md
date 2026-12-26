@@ -182,8 +182,8 @@ How it stays correct under load:
 - On an always-on server, a sweep every 2 seconds re-queues waiting orders, so a lost job delays an order but never
   strands it.
 - On Vercel nothing runs between requests, so each waiting order queues its own next check: when its offer ends, or while
-  no rider is free, after 2 seconds at first and then a tenth of the time it has waited. If all three attempts to queue an
-  order fail, it is logged and that order stays unassigned.
+  no rider is free, after 2 seconds at first and then a tenth of the time it has waited. If that check is
+  more than 30 seconds overdue, the message was lost, and the next rider to ask for offers causes it to be queued again.
 
 With the server running, simulate a rush (needs `EVAL_HOOKS_ENABLED=true`):
 

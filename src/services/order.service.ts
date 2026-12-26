@@ -113,7 +113,7 @@ export class OrderService {
     try {
       await this.dispatchQueue.enqueue(orderId);
     } catch (error) {
-      // The status is already saved, so the request must succeed; the sweeper will queue this order.
+      // The status is already saved, so the request must succeed; the order is found and queued again later.
       logger.error('[OrderService][requestDispatch] could not queue order', { order_id: orderId, error });
     }
   }

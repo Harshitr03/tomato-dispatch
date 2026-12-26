@@ -4,6 +4,7 @@ import type { OrderResponseDto } from '../dtos/order.dto.js';
 import type { RiderOffersResponseDto } from '../dtos/rider.dto.js';
 import type { OrderEvents } from '../realtime/order-events.js';
 import type { OfferRepository } from '../repositories/offer.repository.js';
+import type { DispatchService } from './dispatch.service.js';
 import type { OrderService } from './order.service.js';
 import type { AuthUser } from './token.service.js';
 
@@ -11,15 +12,24 @@ export class OfferService {
   private readonly offers: OfferRepository;
   private readonly orderService: OrderService;
   private readonly events: OrderEvents;
+  private readonly dispatchService: DispatchService;
 
-  constructor(offers: OfferRepository, orderService: OrderService, events: OrderEvents) {
+  constructor(
+    offers: OfferRepository,
+    orderService: OrderService,
+    events: OrderEvents,
+    dispatchService: DispatchService,
+  ) {
     this.offers = offers;
     this.orderService = orderService;
     this.events = events;
+    this.dispatchService = dispatchService;
   }
 
   async listOffers(user: AuthUser, riderId: string): Promise<RiderOffersResponseDto> {
     assertSelf(user, riderId);
+    // Riders ask whenever they are free, which is exactly when a lost order could still be delivered.
+    await this.dispatchService.recoverLost();
     const offers = await this.offers.listPending(riderId);
     return { offers: offers.map((offer) => ({ offer_id: offer.offerId, order_id: offer.orderId })) };
   }

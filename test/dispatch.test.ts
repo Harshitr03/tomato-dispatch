@@ -496,6 +496,63 @@ describe('without a sweeper, as on Vercel', () => {
     expect(queue.enqueueAfter).not.toHaveBeenCalled();
   });
 
+  describe('recovering lost orders', () => {
+    const newServer = () =>
+      new DispatchService(new OrderRepository(pool), new OfferRepository(pool), services.riderLocations, queue, {
+        ...dispatchOptions,
+        hasSweeper: false,
+      });
+    const makeOverdue = (order: string) =>
+      pool.query(`UPDATE orders SET dispatch_due_at = now() - interval '1 second' WHERE id = $1`, [order]);
+
+    it('queues an order whose first message was never sent, but not before it is overdue', async () => {
+      const order = await createOrder('ACCEPTED');
+      vi.spyOn(services.dispatchQueue, 'enqueue').mockRejectedValue(new Error('queue is down'));
+      expect((await move(restaurantId, 'restaurant', order, 'READY')).statusCode).toBe(200);
+
+      await newServer().recoverLost();
+      expect(queue.enqueueAfter).not.toHaveBeenCalled();
+
+      await makeOverdue(order);
+      await newServer().recoverLost();
+      expect(queue.enqueueAfter).toHaveBeenCalledExactlyOnceWith(order, 0);
+    });
+
+    it('leaves orders alone while their next check is on time, offered, taken or cancelled', async () => {
+      const waiting = await createOrder();
+      await newServer().dispatchOrder(waiting);
+      const rider = await riderAt(300, 5);
+      const [offered, taken, cancelled] = [await createOrder(), await createOrder(), await createOrder('CANCELLED')];
+      await newServer().dispatchOrder(offered);
+      await pool.query('UPDATE orders SET rider_id = $2 WHERE id = $1', [taken, rider]);
+      for (const order of [offered, taken, cancelled]) await makeOverdue(order);
+
+      queue.enqueueAfter.mockReset();
+      await newServer().recoverLost();
+      expect(queue.enqueueAfter).not.toHaveBeenCalled();
+    });
+
+    it('queues each lost order once when 20 servers look together', async () => {
+      const orders = await Promise.all(Array.from({ length: 5 }, () => createOrder()));
+      await Promise.all(orders.map(makeOverdue));
+      await Promise.all(Array.from({ length: 20 }, () => newServer().recoverLost()));
+      expect(queue.enqueueAfter.mock.calls.map(([id]) => id).sort()).toEqual([...orders].sort());
+    });
+
+    it('looks at most once every 10 seconds, and tries again after a failure', async () => {
+      const order = await createOrder();
+      await makeOverdue(order);
+      const server = newServer();
+      queue.enqueueAfter.mockRejectedValueOnce(new Error('queue is down'));
+      await expect(server.recoverLost()).resolves.toBeUndefined();
+      await makeOverdue(order);
+      await server.recoverLost();
+      expect(queue.enqueueAfter).toHaveBeenCalledTimes(1);
+      await newServer().recoverLost();
+      expect(queue.enqueueAfter).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('checks an abandoned order less than 150 times on its first day', () => {
     let waited = 0;
     let checks = 0;
