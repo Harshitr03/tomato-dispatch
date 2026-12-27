@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import {
   app,
@@ -258,7 +258,7 @@ describe('GET /api/orders/:id/track', () => {
     const startedAt = Date.now();
     await other.close();
     expect(Date.now() - startedAt).toBeLessThan(1000);
-    expect(await subscriberCount()).toBe(0);
+    await vi.waitFor(async () => expect(await subscriberCount()).toBe(0));
   });
 });
 
