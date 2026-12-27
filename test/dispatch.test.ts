@@ -358,7 +358,7 @@ describe('dispatch races', () => {
   });
 
   it('holds both limits when accepts land exactly as offers expire', async () => {
-    dispatchOptions.offerTtlMs = 60;
+    dispatchOptions.offerTtlMs = 400;
     const riders = await Promise.all(Array.from({ length: 4 }, (_, i) => riderAt(100 + i, 1)));
     let won = 0;
     for (let round = 0; round < 15; round++) {
@@ -366,7 +366,10 @@ describe('dispatch races', () => {
       const orders = await Promise.all(Array.from({ length: 4 }, () => createOrder()));
       await Promise.all(orders.map(dispatch));
       const { rows: offers } = await pool.query('SELECT id, rider_id, order_id FROM offers');
-      await sleep(45);
+      const { rows: left } = await pool.query(
+        'SELECT extract(epoch FROM min(expires_at) - clock_timestamp())::float * 1000 AS ms FROM offers',
+      );
+      await sleep(Math.max(0, left[0].ms - 15));
 
       const [accepts] = await Promise.all([
         Promise.all(
@@ -402,7 +405,7 @@ describe('dispatch races', () => {
       }
     }
     expect(won).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
 
 describe('POST /api/eval/actors', () => {
