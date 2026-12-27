@@ -9,7 +9,7 @@ export interface MapProps {
   onPick?: (at: Location) => void;
 }
 
-export const PIN_LABELS: Record<PinKind, string> = { kitchen: 'Kitchen', home: 'You', rider: 'Rider' };
+export const PIN_LABELS: Record<PinKind, string> = { kitchen: 'Kitchen', home: 'Delivery address', rider: 'Rider' };
 
 const ICONS: Record<PinKind, string> = {
   kitchen: 'M8 7v5a2 2 0 0 0 4 0V7M10 7v18M22 25V7c-3 1-4 5-4 9h4',

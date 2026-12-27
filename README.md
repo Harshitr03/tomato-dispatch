@@ -24,7 +24,9 @@ customer app on top.
 | Bonus: batching two orders on one route | Done |
 | Bonus: surge-aware assignment | Not built |
 | Customer app | Done |
-| Restaurant and rider screens | Not built. Use the API or `npm run demo` |
+| Rider screen, with a simulated customer and kitchen | Done, at `/ride` |
+| Simulated kitchen and rider on the order page | Done |
+| Restaurant screen | Not built. Use the API |
 
 ## Test logins
 
@@ -88,7 +90,17 @@ without one, such as those from `/api/eval/actors`, accept any items.
 `web/` is a React app: browse the kitchens, fill a basket, then sign in to order, pay, and
 follow the rider live. The server serves the built files from `web/dist`, so the app and the API share one address.
 
-There are no restaurant or rider screens yet. To see an order move, play those parts with a script while the server runs:
+Nobody works at the demo kitchens, so both sides can be tried alone. Each simulation runs in the browser tab and stops if the
+tab is closed, but dispatch, offers and tracking are the real ones.
+
+- **As a customer:** after paying, press **Simulate the kitchen and rider** and watch the order reach the door in about a minute.
+- **As a rider:** open `/ride` and go online. A made-up customer orders, a kitchen cooks, and you get a real 30-second offer to
+  accept or miss. Missing three in a row takes you offline.
+
+The kitchen's part on the order page is `POST /api/eval/kitchen`, which moves your own paid order one step. Both simulations
+need `EVAL_HOOKS_ENABLED=true`.
+
+To have a script serve every paid order instead, run this while your local server is up:
 
 ```bash
 npm run demo
@@ -327,6 +339,7 @@ build and in what order, and reviewed the code.
 | Architecture | Wrote the code | Controllers, DTOs, services and repositories, built one feature at a time |
 | Backend features | Wrote the code and tests | The order they were built in |
 | AI support | Wrote the tools and the answer checks | Cloudflare Workers AI over Gemini |
+| Rider screen and simulations | Wrote the screens and the test-only kitchen step | Asked for both sides to be testable by one person |
 | Customer app | Wrote the screens and styles | A real app feel, realistic pictures, Google Maps, and browsing without signing in |
 | Food pictures | FLUX.2 klein on Workers AI made them, from prompts Claude wrote | Photos in place of the first drawn versions |
 | Deployment | Moved dispatch to Vercel Queues and fixed the failed start | Vercel over Render, and I set up the hosting |

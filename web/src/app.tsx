@@ -6,6 +6,7 @@ import { signOut, useSignedIn } from './lib/session';
 import { HomePage } from './pages/home';
 import { OrderPage } from './pages/order';
 import { OrdersPage } from './pages/orders';
+import { RidePage } from './pages/ride';
 import { RestaurantPage } from './pages/restaurant';
 import { SignInPage, type SignInState } from './pages/sign-in';
 
@@ -31,6 +32,7 @@ export function App() {
       />
       <Route path="/" element={<WithBar><HomePage /></WithBar>} />
       <Route path="/restaurants/:id" element={<WithBar><RestaurantPage /></WithBar>} />
+      <Route path="/ride" element={<WithBar><RidePage /></WithBar>} />
       <Route
         path="*"
         element={
@@ -81,6 +83,10 @@ function WithBar({ children }: { children: ReactNode }) {
             <NavLink className="tab" to="/orders">
               <Icon name="orders" />
               Your orders
+            </NavLink>
+            <NavLink className="tab" to="/ride">
+              <Icon name="ride" />
+              Ride
             </NavLink>
           </div>
           {signedIn ? (
