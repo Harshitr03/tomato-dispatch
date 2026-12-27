@@ -210,16 +210,39 @@ describe('POST /api/eval/payments', () => {
     expect((await pay(id, other)).statusCode).toBe(404);
   });
 
-  it('does not exist when the test hooks are off', async () => {
+  it.each(['/api/eval/payments', '/api/eval/kitchen'])('%s does not exist when the test hooks are off', async (url) => {
     const plain = buildApp(services, { evalHooks: false });
     const res = await plain.inject({
       method: 'POST',
-      url: '/api/eval/payments',
+      url,
       headers: { authorization: `Bearer ${customer}` },
       payload: { order_id: randomUUID() },
     });
     await plain.close();
     expect(res.json().error.code).toBe('ROUTE_NOT_FOUND');
+  });
+});
+
+describe('POST /api/eval/kitchen', () => {
+  const cook = (orderId: string, token = customer) => post('/api/eval/kitchen', { order_id: orderId }, token);
+  const placeOne = async () => (await place([{ name: 'Naan', quantity: 1, price: 40 }])).json().id as string;
+
+  it('accepts a paid order, then marks it ready, then has nothing left to do', async () => {
+    const id = await placeOne();
+    expect((await cook(id)).json().error.code).toBe('PAYMENT_REQUIRED');
+    await post('/api/eval/payments', { order_id: id }, customer);
+    expect((await cook(id)).json().status).toBe('ACCEPTED');
+    expect((await cook(id)).json().status).toBe('READY');
+    const extra = await cook(id);
+    expect([extra.statusCode, extra.json().error.code]).toEqual([409, 'ILLEGAL_TRANSITION']);
+  });
+
+  it("cannot touch someone else's order, or be used by another role", async () => {
+    const id = await placeOne();
+    await post('/api/eval/payments', { order_id: id }, customer);
+    expect((await cook(id, await signToken(await createUser('customer'), 'customer'))).statusCode).toBe(404);
+    expect((await cook(id, await signToken(await createUser('rider'), 'rider'))).statusCode).toBe(403);
+    expect((await get(`/api/orders/${id}`)).json().status).toBe('PLACED');
   });
 });
 

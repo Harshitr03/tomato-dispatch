@@ -1,7 +1,10 @@
+import { AppError } from '../common/errors.js';
 import type { Location } from '../common/geo.js';
+import type { OrderStatus } from '../common/order-status.js';
 import type { Role } from '../common/roles.js';
 import type { CreateActorsDto, CreateActorsResponseDto } from '../dtos/eval.dto.js';
 import { signWebhook } from '../common/webhook-signature.js';
+import type { OrderResponseDto } from '../dtos/order.dto.js';
 import { PAYMENT_SUCCEEDED, type WebhookResponseDto } from '../dtos/payment.dto.js';
 import type { RiderLocationRepository } from '../repositories/rider-location.repository.js';
 import type { UserRepository } from '../repositories/user.repository.js';
@@ -10,6 +13,7 @@ import type { PaymentService } from './payment.service.js';
 import type { AuthUser, TokenService } from './token.service.js';
 
 const METRES_PER_DEGREE = 111_195;
+const KITCHEN_STEPS: Partial<Record<OrderStatus, OrderStatus>> = { PLACED: 'ACCEPTED', ACCEPTED: 'READY' };
 
 export class EvalService {
   private readonly users: UserRepository;
@@ -42,6 +46,14 @@ export class EvalService {
     const body = Buffer.from(JSON.stringify(event));
     const signature = signWebhook(this.webhookSecret, body, Math.floor(Date.now() / 1000));
     return this.paymentService.handleWebhook(body, signature);
+  }
+
+  /** Plays the restaurant for one step, so a customer can see their order move without anyone in the kitchen. */
+  async playKitchen(user: AuthUser, orderId: string): Promise<OrderResponseDto> {
+    const order = await this.orderService.getOrder(user, orderId);
+    const next = KITCHEN_STEPS[order.status];
+    if (!next) throw new AppError(409, 'ILLEGAL_TRANSITION', `The kitchen has nothing to do while an order is ${order.status}`);
+    return this.orderService.changeStatus({ id: order.restaurant_id, role: 'restaurant' }, orderId, next);
   }
 
   async createActors(dto: CreateActorsDto): Promise<CreateActorsResponseDto> {

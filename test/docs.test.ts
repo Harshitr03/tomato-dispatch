@@ -146,6 +146,7 @@ describe('/docs', () => {
     await call('GET', '/api/restaurants', { token: customer.token });
     await call('GET', '/api/restaurants/{id}', { params: { id: restaurant.id }, token: customer.token });
     await call('POST', '/api/eval/payments', { token: customer.token, payload: { order_id: '00000000-0000-4000-8000-000000000000' } });
+    await call('POST', '/api/eval/kitchen', { token: customer.token, payload: { order_id: id } });
     await call('GET', '/api/orders/{id}', { params, token: customer.token });
     await call('GET', '/api/orders/{id}', { params, token: rider.token });
 
@@ -156,7 +157,7 @@ describe('/docs', () => {
     await call('POST', '/api/payments/webhook', { payload: event, headers: { 'content-type': 'application/json' } });
     await call('POST', status, { params, token: restaurant.token, payload: { status: 'ACCEPTED' } });
     await call('POST', '/api/eval/payments', { token: customer.token, payload: { order_id: id } });
-    await call('POST', status, { params, token: restaurant.token, payload: { status: 'READY' } });
+    await call('POST', '/api/eval/kitchen', { token: customer.token, payload: { order_id: id } });
 
     const self = { params: { id: rider.id }, token: rider.token };
     await call('POST', '/api/riders/{id}/location', { ...self, payload: near });

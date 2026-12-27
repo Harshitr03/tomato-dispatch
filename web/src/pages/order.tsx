@@ -5,6 +5,7 @@ import { MapView } from '../components/map/map-view';
 import { Problem } from '../components/problem';
 import { Support } from '../components/support';
 import { Vine } from '../components/vine';
+import { Simulation } from '../components/simulation';
 import { api, ApiError, type OrderResponseDto } from '../lib/api';
 import { formatRupees } from '../lib/format';
 import { tableOf } from '../lib/pictures';
@@ -61,6 +62,7 @@ function LiveOrder({ order, reload }: { order: OrderResponseDto; reload: () => v
           <p>You paid for this order. Refunds aren’t automatic yet, so it has to be sent back by hand.</p>
         )}
         {status === 'PLACED' && <BeforeCooking order={order} paid={paid} reload={reload} />}
+        {paid && !finished && restaurant && <Simulation order={order} kitchen={restaurant.location} riderId={rider?.id} />}
 
         <section className="receipt">
           <div className={`receipt-head ${tableOf(order.restaurant_id)}`}>

@@ -4,7 +4,7 @@ import { RATE_LIMITS, type RateLimitName } from '../common/rate-limits.js';
 import { ROLES, type Role } from '../common/roles.js';
 import { authResponseSchema, loginSchema, registerSchema } from '../dtos/auth.dto.js';
 import { locationSchema } from '../dtos/common.dto.js';
-import { createActorsResponseSchema, createActorsSchema, payOrderSchema } from '../dtos/eval.dto.js';
+import { createActorsResponseSchema, createActorsSchema, payOrderSchema, playKitchenSchema } from '../dtos/eval.dto.js';
 import { healthResponseSchema } from '../dtos/health.dto.js';
 import {
   createOrderHeadersSchema,
@@ -52,6 +52,7 @@ const REQUESTS = {
   AskSupport: askSupportSchema,
   CreateActors: createActorsSchema,
   PayOrder: payOrderSchema,
+  PlayKitchen: playKitchenSchema,
 };
 
 const RESPONSES = {
@@ -341,6 +342,17 @@ const EVAL_OPERATIONS: Operation[] = [
     body: { schema: 'PayOrder', example: { order_id: RESTAURANT_ID } },
     success: { status: 200, schema: 'WebhookResult' },
     errors: { 404: ORDER_NOT_FOUND },
+  },
+  {
+    method: 'post',
+    path: '/api/eval/kitchen',
+    tag: 'Testing',
+    summary: "Play the restaurant's next step on your own order",
+    description: 'Only available when `EVAL_HOOKS_ENABLED=true`. The first call accepts the order and the second marks it ready.',
+    roles: ['customer'],
+    body: { schema: 'PlayKitchen', example: { order_id: RESTAURANT_ID } },
+    success: { status: 200, schema: 'Order' },
+    errors: { 404: ORDER_NOT_FOUND, 409: '`PAYMENT_REQUIRED`, `ILLEGAL_TRANSITION` or `ORDER_CHANGED`' },
   },
 ];
 

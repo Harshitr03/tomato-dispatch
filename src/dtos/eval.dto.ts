@@ -17,6 +17,8 @@ const actorSchema = z.object({ id: z.uuid(), token: z.string() });
 
 export const payOrderSchema = z.object({ order_id: z.uuid() });
 
+export const playKitchenSchema = z.object({ order_id: z.uuid() });
+
 export const createActorsResponseSchema = z.object({
   riders: z.array(actorSchema.extend({ capacity: z.number().int() })),
   restaurants: z.array(actorSchema),
